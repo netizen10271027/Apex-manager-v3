@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d12">
+  <title>Apex Manager</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <section id="loginView" class="login-wrap">
+    <form id="loginForm" class="login-card">
+      <div class="logo">APEX <span>MANAGER</span></div>
+      <p class="muted">سامانه کلاس و جلسه آنلاین</p>
+      <label>نام کاربری<input id="username" autocomplete="username" required></label>
+      <label>رمز عبور<input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">ورود</button>
+      <p id="loginError" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="appView" class="app hidden">
+    <header class="topbar">
+      <div class="logo small">APEX <span>MANAGER</span></div>
+      <div class="room-title">اتاق: <b id="roomName">main</b></div>
+      <div class="user-actions"><span id="currentUser"></span><button id="logoutBtn" class="quiet">خروج</button></div>
+    </header>
+
+    <main class="workspace">
+      <section class="center-column">
+        <nav class="toolbar">
+          <button id="micBtn">🎙️ میکروفون</button>
+          <button id="cameraBtn">📷 دوربین</button>
+          <button id="screenBtn">🖥️ اشتراک صفحه</button>
+          <button id="whiteboardBtn" class="secondary">✏️ تخته سفید</button>
+          <button id="filesBtn" class="secondary">📎 ارسال فایل</button>
+          <input id="fileInput" type="file" hidden>
+        </nav>
+
+        <section id="videoPanel" class="stage">
+          <div id="videoGrid" class="video-grid"></div>
+          <div id="emptyState" class="empty-state">برای شروع، میکروفون یا دوربین را روشن کن.</div>
+        </section>
+
+        <section id="boardPanel" class="stage hidden">
+          <div class="board-toolbar">
+            <b>تخته سفید مشترک</b>
+            <input id="boardColor" type="color" value="#e11d48" aria-label="رنگ قلم">
+            <button id="clearBoard" class="secondary">پاک کردن تخته</button>
+            <button id="backToVideo" class="quiet">بازگشت به تماس</button>
+          </div>
+          <canvas id="board" width="1400" height="800"></canvas>
+        </section>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>👥 اعضای اتاق <span id="memberCount">0</span>/7</h2>
+          <div id="members" class="members"></div>
+          <form id="roomForm" class="room-form">
+            <input id="roomInput" value="main" maxlength="40" aria-label="شناسه اتاق">
+            <button class="primary" type="submit">ورود به اتاق</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>📁 فایل‌ها</h2>
+          <div id="fileList" class="file-list"></div>
+          <p class="hint">حداکثر حجم فایل ارسالی در این نسخه حدود ۶۵۰ کیلوبایت است.</p>
+        </section>
+
+        <section class="panel chat-panel">
+          <h2>💬 گفت‌وگوی زنده</h2>
+          <div id="messages" class="messages" aria-live="polite"></div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" maxlength="2000" placeholder="پیامت را بنویس…" autocomplete="off">
+            <button class="primary" type="submit">ارسال</button>
+          </form>
+        </section>
+        <p id="connectionStatus" class="status">آماده اتصال</p>
+      </aside>
+    </main>
+  </section>
+  <script src="/app.js"></script>
+</body>
+</html>
