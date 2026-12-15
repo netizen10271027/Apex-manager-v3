@@ -42,7 +42,14 @@ export default {
       return stub.fetch(new Request(request, { headers }));
     }
 
-    return env.ASSETS.fetch(request);
+    if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
+  return env.ASSETS.fetch(request);
+}
+
+return new Response(
+  "Apex Manager: ASSETS binding is not configured.",
+  { status: 500 }
+);
   }
 };
 
