@@ -1,3 +1,4 @@
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store"
@@ -7,40 +8,90 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Login
+    // LOGIN
     if (url.pathname === "/api/login" && request.method === "POST") {
       try {
-        const { username, password } = await request.json();
-        const users = JSON.parse(env.USERS_JSON || "{}");
+        const body = await request.json();
+        const username = body.username;
+        const password = body.password;
 
         if (
           typeof username !== "string" ||
-          typeof password !== "string" ||
-          typeof users[username] !== "string" ||
-          users[username] !== password
+          typeof password !== "string"
         ) {
-          return json({ error: "نام کاربری یا رمز عبور اشتباه است." }, 401);
+          return json({ error: "اطلاعات ورود نامعتبر است." }, 400);
         }
 
-        if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
-          return json({ error: "Secret ورود تنظیم نشده یا کوتاه است." }, 500);
+        const users = JSON.parse(env.USERS_JSON || "{}");
+        const cleanUsername = username.trim();
+
+        let correctPassword = null;
+
+        // Array format
+        if (Array.isArray(users)) {
+          const account = users.find(user =>
+            user &&
+            typeof user.username === "string" &&
+            user.username.trim() === cleanUsername
+          );
+
+          correctPassword = account?.password;
         }
 
-        const token = await createToken(username, env.SESSION_SECRET);
-        return json({ token, username });
+        // Object format
+        else if (users && typeof users === "object") {
+          correctPassword = users[cleanUsername];
+        }
+
+        if (
+          typeof correctPassword !== "string" ||
+          correctPassword !== password
+        ) {
+          return json({
+            error: "نام کاربری یا رمز عبور اشتباه است."
+          }, 401);
+        }
+
+        if (
+          !env.SESSION_SECRET ||
+          env.SESSION_SECRET.length < 32
+        ) {
+          return json({
+            error: "Secret ورود تنظیم نشده یا کوتاه است."
+          }, 500);
+        }
+
+        const token = await createToken(
+          cleanUsername,
+          env.SESSION_SECRET
+        );
+
+        return json({
+          token,
+          username: cleanUsername
+        });
+
       } catch {
-        return json({ error: "تنظیمات ورود یا درخواست نامعتبر است." }, 400);
+        return json({
+          error: "تنظیمات ورود یا درخواست نامعتبر است."
+        }, 400);
       }
     }
 
-    // WebSocket
+    // WEBSOCKET
     if (url.pathname === "/api/ws") {
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-        return new Response("WebSocket required", { status: 426 });
+      if (
+        request.headers.get("Upgrade")?.toLowerCase() !== "websocket"
+      ) {
+        return new Response("WebSocket required", {
+          status: 426
+        });
       }
 
       if (!env.CHAT_ROOMS) {
-        return new Response("CHAT_ROOMS binding is missing", { status: 500 });
+        return new Response("CHAT_ROOMS binding is missing", {
+          status: 500
+        });
       }
 
       const username = await verifyToken(
@@ -49,12 +100,14 @@ export default {
       );
 
       if (!username) {
-        return new Response("Unauthorized", { status: 401 });
+        return new Response("Unauthorized", {
+          status: 401
+        });
       }
 
-      const room = (url.searchParams.get("room") || "main")
-        .replace(/[^a-zA-Z0-9_-]/g, "")
-        .slice(0, 40) || "main";
+      const room = (
+        url.searchParams.get("room") || "main"
+      ).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "main";
 
       const id = env.CHAT_ROOMS.idFromName(room);
       const stub = env.CHAT_ROOMS.get(id);
@@ -63,21 +116,30 @@ export default {
       headers.set("X-Apex-User", username);
       headers.set("X-Apex-Room", room);
 
-      return stub.fetch(new Request(request, { headers }));
+      return stub.fetch(
+        new Request(request, { headers })
+      );
     }
 
-    // Static assets
-    if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
+    // STATIC ASSETS
+    if (
+      env.ASSETS &&
+      typeof env.ASSETS.fetch === "function"
+    ) {
       return env.ASSETS.fetch(request);
     }
 
     return new Response("ASSETS binding is missing", {
       status: 500,
-      headers: { "content-type": "text/plain; charset=utf-8" }
+      headers: {
+        "content-type": "text/plain; charset=utf-8"
+      }
     });
   }
 };
 
+
+// CHAT ROOM
 export class ChatRoom {
   constructor(state, env) {
     this.state = state;
@@ -89,15 +151,21 @@ export class ChatRoom {
     const username = request.headers.get("X-Apex-User");
 
     if (!username) {
-      return new Response("Unauthorized", { status: 401 });
+      return new Response("Unauthorized", {
+        status: 401
+      });
     }
 
     const current = this.activeUsers();
 
-    if (!current.includes(username) && current.length >= 7) {
-      return new Response("Room is full (maximum 7 participants)", {
-        status: 403
-      });
+    if (
+      !current.includes(username) &&
+      current.length >= 7
+    ) {
+      return new Response(
+        "Room is full (maximum 7 participants)",
+        { status: 403 }
+      );
     }
 
     const pair = new WebSocketPair();
@@ -106,6 +174,7 @@ export class ChatRoom {
 
     server.accept();
     server.serializeAttachment({ username });
+
     this.sockets.add(server);
 
     server.addEventListener("message", event => {
@@ -170,7 +239,12 @@ export class ChatRoom {
   }
 
   onMessage(socket, raw) {
-    if (typeof raw !== "string" || raw.length > 1000000) return;
+    if (
+      typeof raw !== "string" ||
+      raw.length > 1000000
+    ) {
+      return;
+    }
 
     let message;
 
@@ -188,12 +262,19 @@ export class ChatRoom {
       return;
     }
 
-    if (!username || !message || typeof message.type !== "string") {
+    if (
+      !username ||
+      !message ||
+      typeof message.type !== "string"
+    ) {
       return;
     }
 
-    // Chat
-    if (message.type === "chat" && typeof message.text === "string") {
+    // CHAT
+    if (
+      message.type === "chat" &&
+      typeof message.text === "string"
+    ) {
       const text = message.text.trim().slice(0, 2000);
 
       if (text) {
@@ -208,7 +289,7 @@ export class ChatRoom {
       return;
     }
 
-    // WebRTC signaling
+    // WEBRTC SIGNALING
     if (
       message.type === "signal" &&
       typeof message.to === "string" &&
@@ -234,7 +315,7 @@ export class ChatRoom {
       return;
     }
 
-    // Whiteboard
+    // WHITEBOARD
     if (
       message.type === "board" &&
       message.data &&
@@ -258,7 +339,7 @@ export class ChatRoom {
       return;
     }
 
-    // File sharing
+    // FILE SHARING
     if (
       message.type === "file" &&
       typeof message.name === "string" &&
@@ -269,14 +350,17 @@ export class ChatRoom {
         type: "file",
         from: username,
         name: message.name.slice(0, 120),
-        mime: String(message.mime || "application/octet-stream").slice(0, 100),
+        mime: String(
+          message.mime || "application/octet-stream"
+        ).slice(0, 100),
         data: message.data
       }, socket);
     }
   }
-};
+}
 
-// Token creation
+
+// CREATE TOKEN
 async function createToken(username, secret) {
   const payload = btoa(
     unescape(
@@ -294,39 +378,54 @@ async function createToken(username, secret) {
   return `${payload}.${signature}`;
 }
 
-// Token verification
+
+// VERIFY TOKEN
 async function verifyToken(token, secret) {
   try {
-    if (!secret || typeof token !== "string") return null;
+    if (!secret || typeof token !== "string") {
+      return null;
+    }
 
     const [payload, signature] = token.split(".");
 
-    if (!payload || !signature) return null;
+    if (!payload || !signature) {
+      return null;
+    }
 
     const expected = await hmac(payload, secret);
 
-    if (!constantTimeEqual(signature, expected)) return null;
+    if (!constantTimeEqual(signature, expected)) {
+      return null;
+    }
 
     const data = JSON.parse(
       decodeURIComponent(escape(atob(payload)))
     );
 
-    if (!data.sub || data.exp < Math.floor(Date.now() / 1000)) {
+    if (
+      !data.sub ||
+      data.exp < Math.floor(Date.now() / 1000)
+    ) {
       return null;
     }
 
     return data.sub;
+
   } catch {
     return null;
   }
 }
+
 
 // HMAC
 async function hmac(value, secret) {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
+    {
+      name: "HMAC",
+      hash: "SHA-256"
+    },
     false,
     ["sign"]
   );
@@ -337,15 +436,20 @@ async function hmac(value, secret) {
     new TextEncoder().encode(value)
   );
 
-  return btoa(String.fromCharCode(...new Uint8Array(signed)))
+  return btoa(
+    String.fromCharCode(...new Uint8Array(signed))
+  )
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/g, "");
 }
 
-// Constant-time comparison
+
+// CONSTANT TIME COMPARISON
 function constantTimeEqual(a, b) {
-  if (a.length !== b.length) return false;
+  if (a.length !== b.length) {
+    return false;
+  }
 
   let diff = 0;
 
@@ -356,10 +460,14 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-// JSON response
+
+// JSON RESPONSE
 function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: JSON_HEADERS
-  });
+  return new Response(
+    JSON.stringify(data),
+    {
+      status,
+      headers: JSON_HEADERS
+    }
+  );
 }
